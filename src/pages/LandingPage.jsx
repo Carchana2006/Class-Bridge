@@ -14,6 +14,7 @@ import {
 import { Logo } from '../components/ui/Logo';
 import { Button } from '../components/ui/Button';
 import { SupabaseSetupBanner } from '../components/ui/SupabaseSetupBanner';
+import { InstallAppButton } from '../components/pwa/InstallAppButton';
 import { ROUTES } from '../lib/constants';
 import heroIllustration from '../assets/hero-classroom.jpg';
 
@@ -172,6 +173,7 @@ export function LandingPage() {
                   >
                     Register as Student
                   </Link>
+                  <InstallAppButton variant="button" />
                 </div>
               </motion.div>
 

@@ -5,9 +5,12 @@ import {
   BookMarked,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Clock,
   Download,
+  List,
   Maximize2,
   Search,
   Send,
@@ -41,6 +44,16 @@ import { formatDate, formatDateTime, isPastDeadline } from '../../lib/format';
 import { fetchStudentClassrooms } from '../../services/classroomService';
 
 const HOMEWORK_BUCKET = 'homework-files';
+
+function isNativeFullscreenSupported() {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return false;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return !isIos && typeof document.documentElement?.requestFullscreen === 'function';
+}
+
+function getDraftKey(testId, userId) {
+  return `classbridge_test_draft_${testId}_${userId}`;
+}
 
 function formatTimer(seconds) {
   const safe = Math.max(0, Math.floor(seconds));
@@ -88,10 +101,15 @@ export function StudentHomeworkAndTestPage() {
   const [activeTest, setActiveTest] = useState(null);
   const [activeQuestions, setActiveQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
+  const [currentQIndex, setCurrentQIndex] = useState(0);
+  const [testViewMode, setTestViewMode] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'step' : 'all'
+  );
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [violations, setViolations] = useState([]);
   const [alertPopup, setAlertPopup] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [supportsFullscreen] = useState(isNativeFullscreenSupported);
   const [testSubmitting, setTestSubmitting] = useState(false);
   const [startedAt, setStartedAt] = useState(null);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
@@ -229,6 +247,14 @@ export function StudentHomeworkAndTestPage() {
 
         if (error) throw error;
 
+        try {
+          if (user?.id) {
+            window.localStorage.removeItem(getDraftKey(currentTest.id, user.id));
+          }
+        } catch {
+          // Ignore storage errors
+        }
+
         await exitFullscreenSafely();
         setActiveTest(null);
         setAlertPopup(null);
@@ -251,8 +277,21 @@ export function StudentHomeworkAndTestPage() {
         setTestSubmitting(false);
       }
     },
-    [loadAll, toast]
+    [loadAll, toast, user?.id]
   );
+
+  // Auto-save selected answers to localStorage while test is active
+  useEffect(() => {
+    if (!activeTest?.id || !user?.id) return;
+    try {
+      window.localStorage.setItem(
+        getDraftKey(activeTest.id, user.id),
+        JSON.stringify(answers)
+      );
+    } catch {
+      // Ignore quota/storage errors
+    }
+  }, [answers, activeTest?.id, user?.id]);
 
   // Attach strict anti-cheat listeners while activeTest is open
   useEffect(() => {
@@ -379,20 +418,35 @@ export function StudentHomeworkAndTestPage() {
         return;
       }
 
-      // Enter fullscreen mode
+      // Enter fullscreen mode (skipped cleanly on iOS Safari where Apple blocks webpage fullscreen)
       let enteredFs = false;
-      try {
-        if (document.documentElement.requestFullscreen) {
+      if (supportsFullscreen) {
+        try {
           await document.documentElement.requestFullscreen();
           enteredFs = Boolean(document.fullscreenElement);
+        } catch {
+          enteredFs = false;
+        }
+      }
+
+      // Restore draft answers if student accidentally refreshed mid-test
+      let savedAnswers = {};
+      try {
+        const raw = window.localStorage.getItem(getDraftKey(test.id, user.id));
+        if (raw) {
+          savedAnswers = JSON.parse(raw) || {};
+          if (Object.keys(savedAnswers).length > 0) {
+            toast.info('Restored your previously saved answers.', 'Draft recovered');
+          }
         }
       } catch {
-        enteredFs = false;
+        savedAnswers = {};
       }
 
       setPreStartTest(null);
       setActiveQuestions(qs);
-      setAnswers({});
+      setAnswers(savedAnswers);
+      setCurrentQIndex(0);
       setViolations([]);
       setAlertPopup(null);
       lastViolationAtRef.current = {};
@@ -974,43 +1028,44 @@ export function StudentHomeworkAndTestPage() {
           style={{ WebkitUserSelect: 'none', userSelect: 'none' }}
         >
           {/* Sticky Exam Bar */}
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-700 bg-navy-800 px-4 py-3 text-white sm:px-8">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">
-                Proctored Test Mode · No Copy/Paste
+          <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-navy-700 bg-navy-800 px-4 py-3 text-white sm:px-8 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-teal-300 sm:text-[11px]">
+                {supportsFullscreen ? 'Proctored Test · Fullscreen' : 'Mobile Focus Mode · No Copy/Paste'}
               </p>
-              <h1 className="truncate font-display text-base font-bold sm:text-lg">
+              <h1 className="truncate font-display text-sm font-bold sm:text-lg">
                 {activeTest.title}
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {!isFullscreen && (
+            <div className="flex flex-wrap items-center gap-2">
+              {supportsFullscreen && !isFullscreen && (
                 <button
                   type="button"
                   onClick={reEnterFullscreen}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-bold text-white hover:bg-amber-600"
                 >
                   <Maximize2 className="h-3.5 w-3.5" />
-                  Re-enter Fullscreen
+                  <span className="hidden sm:inline">Re-enter Fullscreen</span>
+                  <span className="sm:hidden">Fullscreen</span>
                 </button>
               )}
 
               <div
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-bold ${
                   violations.length > 0 ? 'bg-rose-600 text-white' : 'bg-navy-700 text-teal-300'
                 }`}
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                Alerts: {violations.length}
+                {violations.length}
               </div>
 
               <div
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-sm font-bold tabular-nums ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums sm:text-sm ${
                   secondsLeft < 120 ? 'bg-rose-600 text-white' : 'bg-navy-900 text-white'
                 }`}
               >
-                <Clock className="h-4 w-4" />
+                <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 {formatTimer(secondsLeft)}
               </div>
 
@@ -1021,7 +1076,7 @@ export function StudentHomeworkAndTestPage() {
                 loading={testSubmitting}
                 onClick={() => handleSubmitTest({ autoSubmitted: false })}
               >
-                Submit Test
+                Submit
               </Button>
             </div>
           </header>
@@ -1029,31 +1084,72 @@ export function StudentHomeworkAndTestPage() {
           {/* Persistent warning strip if any violations occurred */}
           {violations.length > 0 && (
             <div className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-center text-xs font-semibold text-rose-800">
-              Warning: {violations.length} activity alert(s) logged ({summarizeViolationCounts(violations)}). These details will be shared with your teacher upon submission.
+              Warning: {violations.length} alert(s) logged ({summarizeViolationCounts(violations)}). Shared with your teacher on submit.
             </div>
           )}
 
           {/* Questions Scroll Area */}
-          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-            <div className="mx-auto max-w-3xl space-y-5">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto max-w-3xl space-y-4">
+              {/* Progress + View Mode Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-600">
                 <span>
-                  Answered <strong className="text-navy-900">{answeredCount}</strong> of{' '}
-                  <strong className="text-navy-900">{activeQuestions.length}</strong> questions
+                  Answered <strong className="text-navy-900">{answeredCount}</strong> /{' '}
+                  <strong className="text-navy-900">{activeQuestions.length}</strong> · Auto-saved
                 </span>
-                <span>Total Marks: {activeTest.total_marks}</span>
+                <button
+                  type="button"
+                  onClick={() => setTestViewMode((m) => (m === 'step' ? 'all' : 'step'))}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy-800 hover:bg-slate-100"
+                >
+                  <List className="h-3.5 w-3.5" />
+                  {testViewMode === 'step' ? 'Show All' : 'One by One'}
+                </button>
               </div>
 
-              {activeQuestions.map((q, idx) => {
+              {/* Compact Question Jump Strip (in stepper mode) */}
+              {testViewMode === 'step' && (
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {activeQuestions.map((q, idx) => {
+                    const isCurrent = idx === currentQIndex;
+                    const isDone = Boolean(answers[q.id]);
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setCurrentQIndex(idx)}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs font-bold tabular-nums transition-colors ${
+                          isCurrent
+                            ? 'border-navy-800 bg-navy-800 text-white'
+                            : isDone
+                            ? 'border-teal-600 bg-teal-50 text-teal-800'
+                            : 'border-slate-200 bg-white text-slate-600'
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {(testViewMode === 'step'
+                ? activeQuestions[currentQIndex]
+                  ? [{ q: activeQuestions[currentQIndex], idx: currentQIndex }]
+                  : []
+                : activeQuestions.map((q, idx) => ({ q, idx }))
+              ).map(({ q, idx }) => {
                 const selected = answers[q.id];
                 const optionEntries = Object.entries(q.options || {}).filter(([, val]) => Boolean(val));
                 return (
-                  <Card key={q.id} className="p-5 sm:p-6">
+                  <Card key={q.id} className="p-4 sm:p-6">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-display text-base font-bold text-navy-900">
+                      <p className="font-display text-base font-bold leading-snug text-navy-900">
                         {idx + 1}. {q.question_text}
                       </p>
-                      <Badge variant="teal">{q.marks} {Number(q.marks) === 1 ? 'mark' : 'marks'}</Badge>
+                      <Badge variant="teal">
+                        {q.marks} {Number(q.marks) === 1 ? 'mark' : 'marks'}
+                      </Badge>
                     </div>
 
                     <div className="mt-4 space-y-2.5">
@@ -1064,14 +1160,14 @@ export function StudentHomeworkAndTestPage() {
                             key={optKey}
                             type="button"
                             onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optKey }))}
-                            className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
+                            className={`flex min-h-[50px] w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors active:scale-[0.99] ${
                               isSelected
-                                ? 'border-teal-600 bg-teal-50 text-navy-900 font-semibold'
+                                ? 'border-teal-600 bg-teal-50 font-semibold text-navy-900'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                             }`}
                           >
                             <span
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
                                 isSelected
                                   ? 'border-teal-600 bg-teal-600 text-white'
                                   : 'border-slate-300 bg-slate-50 text-slate-600'
@@ -1079,7 +1175,7 @@ export function StudentHomeworkAndTestPage() {
                             >
                               {optKey}
                             </span>
-                            <span>{optText}</span>
+                            <span className="leading-snug">{optText}</span>
                           </button>
                         );
                       })}
@@ -1088,17 +1184,52 @@ export function StudentHomeworkAndTestPage() {
                 );
               })}
 
-              <div className="flex justify-end pb-10">
-                <Button
-                  variant="teal"
-                  size="lg"
-                  icon={Send}
-                  loading={testSubmitting}
-                  onClick={() => handleSubmitTest({ autoSubmitted: false })}
-                >
-                  Finish &amp; Submit Test
-                </Button>
-              </div>
+              {/* Navigation Footer */}
+              {testViewMode === 'step' ? (
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <Button
+                    variant="secondary"
+                    icon={ChevronLeft}
+                    disabled={currentQIndex === 0}
+                    onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
+                  >
+                    Previous
+                  </Button>
+                  {currentQIndex < activeQuestions.length - 1 ? (
+                    <Button
+                      variant="primary"
+                      icon={ChevronRight}
+                      iconPosition="right"
+                      onClick={() =>
+                        setCurrentQIndex((i) => Math.min(activeQuestions.length - 1, i + 1))
+                      }
+                    >
+                      Next
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="teal"
+                      icon={Send}
+                      loading={testSubmitting}
+                      onClick={() => handleSubmitTest({ autoSubmitted: false })}
+                    >
+                      Submit Test
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex justify-end pb-8">
+                  <Button
+                    variant="teal"
+                    size="lg"
+                    icon={Send}
+                    loading={testSubmitting}
+                    onClick={() => handleSubmitTest({ autoSubmitted: false })}
+                  >
+                    Finish &amp; Submit Test
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1120,7 +1251,7 @@ export function StudentHomeworkAndTestPage() {
                   when you submit the test. You may still continue and submit your test.
                 </p>
                 <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-                  {!isFullscreen && (
+                  {supportsFullscreen && !isFullscreen && (
                     <Button variant="primary" size="sm" icon={Maximize2} onClick={reEnterFullscreen}>
                       Re-enter Fullscreen
                     </Button>

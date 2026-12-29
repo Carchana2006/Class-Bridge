@@ -7,6 +7,7 @@ import {
   Copy,
   PlusCircle,
   Search,
+  Share2,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { ROUTES } from '../../lib/constants';
+import { shareClassroomCode } from '../../lib/share';
 import { deleteClassroom, fetchTeacherClassrooms } from '../../services/classroomService';
 
 export function TeacherClassroomsPage() {
@@ -55,6 +57,17 @@ export function TeacherClassroomsPage() {
       toast.success(`Classroom code ${code} copied.`, 'Copied');
     } catch {
       toast.info(`Join code: ${code}`);
+    }
+  };
+
+  const handleShareCode = async (cls) => {
+    const res = await shareClassroomCode({
+      name: cls.name,
+      subject: cls.subject,
+      joinCode: cls.join_code,
+    });
+    if (res.method === 'clipboard') {
+      toast.success('Invite message copied — paste it into WhatsApp or your class group!', 'Copied invite');
     }
   };
 
@@ -166,14 +179,25 @@ export function TeacherClassroomsPage() {
                         {cls.join_code}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCode(cls.join_code)}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700"
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copy
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleShareCode(cls)}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
+                        aria-label={`Share ${cls.name} join code`}
+                      >
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Share
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(cls.join_code)}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copy
+                      </button>
+                    </div>
                   </div>
 
                   <div className="mt-4 flex items-center gap-4 text-xs font-medium text-slate-600">

@@ -1685,7 +1685,49 @@ export function TeacherHomeworkAndTestPage() {
             </div>
 
             <div className="max-h-[55vh] overflow-auto rounded-lg border border-slate-200">
-              <table className="w-full text-left text-sm">
+              {/* Mobile Cards */}
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {attempts.map((a) => {
+                  const summary = summarizeViolations(a.violations || []);
+                  const pct =
+                    a.total_marks > 0 ? Math.round((Number(a.marks_obtained) / Number(a.total_marks)) * 100) : 0;
+                  return (
+                    <li key={a.id} className="space-y-2.5 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-navy-900">
+                            {a.student?.full_name || 'Student'}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">{a.student?.email}</p>
+                        </div>
+                        <span className="shrink-0 rounded bg-navy-50 px-2 py-0.5 text-xs font-bold text-navy-900 tabular-nums">
+                          {a.marks_obtained}/{a.total_marks} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {summary.length === 0 ? (
+                          <Badge variant="success">Clean</Badge>
+                        ) : (
+                          summary.map((item) => (
+                            <Badge key={item.label} variant="danger">
+                              {item.label} ×{item.count}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                        <span>{formatDateTime(a.submitted_at)}</span>
+                        <Button variant="secondary" size="sm" onClick={() => setSelectedAttempt(a)}>
+                          Timeline
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {/* Desktop Table */}
+              <table className="hidden w-full text-left text-sm md:table">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Student</th>

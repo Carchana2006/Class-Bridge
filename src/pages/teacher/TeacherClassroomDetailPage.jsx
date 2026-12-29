@@ -7,6 +7,7 @@ import {
   FolderOpen,
   RefreshCw,
   Search,
+  Share2,
   Trash2,
   UserMinus,
   Users,
@@ -22,6 +23,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useToast } from '../../contexts/ToastContext';
 import { ROUTES } from '../../lib/constants';
 import { formatDate } from '../../lib/format';
+import { shareClassroomCode } from '../../lib/share';
 import {
   deleteClassroom,
   fetchClassroomById,
@@ -112,6 +114,17 @@ export function TeacherClassroomDetailPage() {
       toast.success(`Copied ${form.joinCode} to clipboard.`, 'Copied');
     } catch {
       toast.info(`Join code: ${form.joinCode}`);
+    }
+  };
+
+  const handleShareCode = async () => {
+    const res = await shareClassroomCode({
+      name: form.name || classroom?.name || 'Classroom',
+      subject: form.subject || classroom?.subject || '',
+      joinCode: form.joinCode,
+    });
+    if (res.method === 'clipboard') {
+      toast.success('Invite message copied — paste it into WhatsApp!', 'Copied invite');
     }
   };
 
@@ -239,7 +252,10 @@ export function TeacherClassroomDetailPage() {
               </p>
             </div>
             <div className="mt-6 flex flex-col gap-2">
-              <Button variant="teal" size="sm" icon={Copy} onClick={handleCopyCode} fullWidth>
+              <Button variant="teal" size="sm" icon={Share2} onClick={handleShareCode} fullWidth>
+                Share Code (WhatsApp)
+              </Button>
+              <Button variant="inverse" size="sm" icon={Copy} onClick={handleCopyCode} fullWidth>
                 Copy Code
               </Button>
               <Button
@@ -288,43 +304,76 @@ export function TeacherClassroomDetailPage() {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-6 py-3">Student Name</th>
-                    <th className="px-6 py-3">Email</th>
-                    <th className="px-6 py-3">Student ID</th>
-                    <th className="px-6 py-3">Joined</th>
-                    <th className="px-6 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredMembers.map((m) => (
-                    <tr key={m.id} className="hover:bg-slate-50/70">
-                      <td className="px-6 py-3.5 font-medium text-navy-900">
-                        {m.student?.full_name || '—'}
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-600">{m.student?.email || '—'}</td>
-                      <td className="px-6 py-3.5 font-mono text-xs text-slate-600">
-                        {m.student?.student_id || '—'}
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-500">{formatDate(m.joined_at)}</td>
-                      <td className="px-6 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setRemoveTarget(m)}
-                          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50"
-                        >
-                          <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
-                          Remove
-                        </button>
-                      </td>
+            <>
+              {/* Mobile Cards */}
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {filteredMembers.map((m) => (
+                  <li key={m.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-navy-900">
+                          {m.student?.full_name || '—'}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">{m.student?.email || '—'}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRemoveTarget(m)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700"
+                      >
+                        <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Remove
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                      {m.student?.student_id && (
+                        <span className="font-mono">ID: {m.student.student_id}</span>
+                      )}
+                      <span>Joined {formatDate(m.joined_at)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-6 py-3">Student Name</th>
+                      <th className="px-6 py-3">Email</th>
+                      <th className="px-6 py-3">Student ID</th>
+                      <th className="px-6 py-3">Joined</th>
+                      <th className="px-6 py-3 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredMembers.map((m) => (
+                      <tr key={m.id} className="hover:bg-slate-50/70">
+                        <td className="px-6 py-3.5 font-medium text-navy-900">
+                          {m.student?.full_name || '—'}
+                        </td>
+                        <td className="px-6 py-3.5 text-slate-600">{m.student?.email || '—'}</td>
+                        <td className="px-6 py-3.5 font-mono text-xs text-slate-600">
+                          {m.student?.student_id || '—'}
+                        </td>
+                        <td className="px-6 py-3.5 text-slate-500">{formatDate(m.joined_at)}</td>
+                        <td className="px-6 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setRemoveTarget(m)}
+                            className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                          >
+                            <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Card>
       </div>

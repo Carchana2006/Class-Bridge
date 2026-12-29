@@ -10,6 +10,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  MoreHorizontal,
   PlusCircle,
   Settings,
   X,
@@ -26,6 +27,8 @@ import {
 import { getInitials } from '../../lib/validation';
 import { Logo } from '../ui/Logo';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { OfflineBanner } from '../pwa/OfflineBanner';
+import { InstallAppButton } from '../pwa/InstallAppButton';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -48,6 +51,21 @@ export function DashboardLayout({ title, subtitle, children }) {
   const navItems = isTeacher ? TEACHER_NAV_ITEMS : STUDENT_NAV_ITEMS;
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'User';
   const initials = getInitials(profile?.full_name, user?.email);
+
+  // Thumb-friendly mobile bottom navigation items
+  const bottomNavItems = isTeacher
+    ? [
+        { label: 'Home', path: ROUTES.TEACHER_DASHBOARD, Icon: LayoutDashboard },
+        { label: 'Classes', path: ROUTES.TEACHER_CLASSROOMS, Icon: BookOpen },
+        { label: 'Assign', path: ROUTES.TEACHER_ASSIGNMENTS, Icon: ClipboardList },
+        { label: 'HW/Tests', path: ROUTES.TEACHER_HOMEWORK_TESTS, Icon: FileCheck2 },
+      ]
+    : [
+        { label: 'Home', path: ROUTES.STUDENT_DASHBOARD, Icon: LayoutDashboard },
+        { label: 'Classes', path: ROUTES.STUDENT_CLASSROOMS, Icon: BookOpen },
+        { label: 'Assign', path: ROUTES.STUDENT_ASSIGNMENTS, Icon: ClipboardList },
+        { label: 'HW/Tests', path: ROUTES.STUDENT_HOMEWORK_TESTS, Icon: FileCheck2 },
+      ];
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -93,7 +111,7 @@ export function DashboardLayout({ title, subtitle, children }) {
             to={item.path}
             onClick={onNavigate}
             className={({ isActive }) =>
-              `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+              `flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
                 isActive
                   ? 'bg-teal-600 text-white shadow-subtle'
                   : 'text-navy-100 hover:bg-navy-700/70 hover:text-white'
@@ -130,8 +148,10 @@ export function DashboardLayout({ title, subtitle, children }) {
 
       {renderNavLinks(onNavigate)}
 
-      <div className="border-t border-navy-700 p-3">
-        <div className="mb-2 flex items-center gap-2.5 rounded-md bg-navy-900/50 px-3 py-2.5">
+      <div className="space-y-2 border-t border-navy-700 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <InstallAppButton variant="sidebar" />
+
+        <div className="flex items-center gap-2.5 rounded-md bg-navy-900/50 px-3 py-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
             {initials}
           </div>
@@ -172,11 +192,11 @@ export function DashboardLayout({ title, subtitle, children }) {
               className="fixed inset-0 bg-navy-950/50"
             />
             <motion.aside
-              initial={{ x: -264 }}
+              initial={{ x: -272 }}
               animate={{ x: 0 }}
-              exit={{ x: -264 }}
+              exit={{ x: -272 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="fixed inset-y-0 left-0 w-64 shadow-modal"
+              className="fixed inset-y-0 left-0 w-[272px] shadow-modal"
             >
               {sidebarContent(() => setMobileMenuOpen(false))}
             </motion.aside>
@@ -186,8 +206,10 @@ export function DashboardLayout({ title, subtitle, children }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <OfflineBanner />
+
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -206,7 +228,7 @@ export function DashboardLayout({ title, subtitle, children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <NotificationBell />
             <div
               className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white"
@@ -217,7 +239,7 @@ export function DashboardLayout({ title, subtitle, children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-8">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -226,6 +248,41 @@ export function DashboardLayout({ title, subtitle, children }) {
             {children}
           </motion.div>
         </main>
+
+        {/* Fixed Thumb-Friendly Mobile Bottom Navigation */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-sm lg:hidden pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5">
+            {bottomNavItems.map((item) => {
+              const Icon = item.Icon;
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  className={({ isActive }) =>
+                    `flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                      isActive ? 'text-teal-700' : 'text-slate-500 hover:text-navy-900'
+                    }`
+                  }
+                >
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 hover:text-navy-900"
+              aria-label="More menu items"
+            >
+              <MoreHorizontal className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

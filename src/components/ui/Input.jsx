@@ -47,7 +47,7 @@ export function Input({
           aria-describedby={
             error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined
           }
-          className={`block h-10 w-full rounded-md border bg-white text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-150 ${
+          className={`block h-11 sm:h-10 w-full rounded-md border bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-150 ${
             Icon ? 'pl-9' : 'px-3.5'
           } ${isPassword ? 'pr-10' : 'pr-3.5'} ${
             error

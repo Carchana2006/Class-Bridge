@@ -18,7 +18,7 @@ export function Textarea({ label, error, helperText, optional = false, rows = 3,
         id={textareaId}
         rows={rows}
         aria-invalid={Boolean(error)}
-        className={`block w-full rounded-md border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
+        className={`block w-full rounded-md border bg-white px-3.5 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
           error
             ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-100'
             : 'border-slate-300 hover:border-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100'

@@ -276,78 +276,141 @@ export function TeacherSubmissionsPage() {
                       />
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          <tr>
-                            <th className="px-6 py-3">Student</th>
-                            <th className="px-6 py-3">Status</th>
-                            <th className="px-6 py-3">Submitted At</th>
-                            <th className="px-6 py-3">File</th>
-                            <th className="px-6 py-3">Marks</th>
-                            <th className="px-6 py-3 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {filteredRows.map((row) => {
-                            const statusMeta = getSubmissionStatusMeta(row.status);
-                            const sub = row.submission;
-                            return (
-                              <tr key={row.studentId} className="hover:bg-slate-50/70">
-                                <td className="px-6 py-3.5">
-                                  <p className="font-medium text-navy-900">{row.studentName}</p>
-                                  <p className="text-xs text-slate-500">{row.studentEmail}</p>
-                                </td>
-                                <td className="px-6 py-3.5">
-                                  <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                                </td>
-                                <td className="px-6 py-3.5 text-slate-600 whitespace-nowrap">
-                                  {sub ? formatDateTime(sub.submitted_at) : '—'}
-                                </td>
-                                <td className="px-6 py-3.5">
-                                  {sub ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDownload(sub)}
-                                      className="inline-flex max-w-[200px] items-center gap-1.5 text-xs font-medium text-teal-700 hover:text-teal-800 hover:underline"
-                                      title={sub.file_name}
-                                    >
-                                      <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                      <span className="truncate">{sub.file_name}</span>
-                                    </button>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">No file</span>
-                                  )}
-                                </td>
-                                <td className="px-6 py-3.5 text-slate-700 tabular-nums">
-                                  {sub?.marks_awarded !== null && sub?.marks_awarded !== undefined
-                                    ? `${sub.marks_awarded}${
-                                        tracking.assignment.max_marks
-                                          ? ` / ${tracking.assignment.max_marks}`
-                                          : ''
-                                      }`
-                                    : '—'}
-                                </td>
-                                <td className="px-6 py-3.5 text-right whitespace-nowrap">
-                                  {sub ? (
+                    <>
+                      {/* Mobile Cards */}
+                      <ul className="divide-y divide-slate-100 md:hidden">
+                        {filteredRows.map((row) => {
+                          const statusMeta = getSubmissionStatusMeta(row.status);
+                          const sub = row.submission;
+                          return (
+                            <li key={row.studentId} className="space-y-3 p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-navy-900">
+                                    {row.studentName}
+                                  </p>
+                                  <p className="truncate text-xs text-slate-500">
+                                    {row.studentEmail}
+                                  </p>
+                                </div>
+                                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                              </div>
+                              {sub ? (
+                                <div className="space-y-2 rounded-md border border-slate-100 bg-slate-50 p-3 text-xs">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-slate-500">
+                                      {formatDateTime(sub.submitted_at)}
+                                    </span>
+                                    {sub.marks_awarded !== null && sub.marks_awarded !== undefined && (
+                                      <span className="font-semibold text-navy-900 tabular-nums">
+                                        {sub.marks_awarded}
+                                        {tracking.assignment.max_marks ? ` / ${tracking.assignment.max_marks}` : ''}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 pt-1">
                                     <Button
                                       variant="secondary"
                                       size="sm"
+                                      icon={Download}
+                                      onClick={() => handleDownload(sub)}
+                                      className="flex-1"
+                                    >
+                                      File
+                                    </Button>
+                                    <Button
+                                      variant="teal"
+                                      size="sm"
                                       icon={MessageSquare}
                                       onClick={() => openReviewModal(row)}
+                                      className="flex-1"
                                     >
                                       {sub.status === 'returned' ? 'Update' : 'Review'}
                                     </Button>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">Awaiting</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="text-xs text-slate-400">Awaiting submission</p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      {/* Desktop Table */}
+                      <div className="hidden overflow-x-auto md:block">
+                        <table className="w-full text-left text-sm">
+                          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <tr>
+                              <th className="px-6 py-3">Student</th>
+                              <th className="px-6 py-3">Status</th>
+                              <th className="px-6 py-3">Submitted At</th>
+                              <th className="px-6 py-3">File</th>
+                              <th className="px-6 py-3">Marks</th>
+                              <th className="px-6 py-3 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {filteredRows.map((row) => {
+                              const statusMeta = getSubmissionStatusMeta(row.status);
+                              const sub = row.submission;
+                              return (
+                                <tr key={row.studentId} className="hover:bg-slate-50/70">
+                                  <td className="px-6 py-3.5">
+                                    <p className="font-medium text-navy-900">{row.studentName}</p>
+                                    <p className="text-xs text-slate-500">{row.studentEmail}</p>
+                                  </td>
+                                  <td className="px-6 py-3.5">
+                                    <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                                  </td>
+                                  <td className="px-6 py-3.5 text-slate-600 whitespace-nowrap">
+                                    {sub ? formatDateTime(sub.submitted_at) : '—'}
+                                  </td>
+                                  <td className="px-6 py-3.5">
+                                    {sub ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDownload(sub)}
+                                        className="inline-flex max-w-[200px] items-center gap-1.5 text-xs font-medium text-teal-700 hover:text-teal-800 hover:underline"
+                                        title={sub.file_name}
+                                      >
+                                        <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                        <span className="truncate">{sub.file_name}</span>
+                                      </button>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">No file</span>
+                                    )}
+                                  </td>
+                                  <td className="px-6 py-3.5 text-slate-700 tabular-nums">
+                                    {sub?.marks_awarded !== null && sub?.marks_awarded !== undefined
+                                      ? `${sub.marks_awarded}${
+                                          tracking.assignment.max_marks
+                                            ? ` / ${tracking.assignment.max_marks}`
+                                            : ''
+                                        }`
+                                      : '—'}
+                                  </td>
+                                  <td className="px-6 py-3.5 text-right whitespace-nowrap">
+                                    {sub ? (
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        icon={MessageSquare}
+                                        onClick={() => openReviewModal(row)}
+                                      >
+                                        {sub.status === 'returned' ? 'Update' : 'Review'}
+                                      </Button>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">Awaiting</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
                 </Card>
               </>
